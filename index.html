@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2ecc71">
+    
+    <title>Football Tracker</title>
+    <style>
+        /* --- GENERAL STYLES --- */
+        :root {
+            --primary: #2ecc71;
+            --primary-dark: #27ae60;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --accent: #e67e22;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1a1a1a;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #app-container {
+            width: 100%;
+            height: 100%;
+            background-color: #f8f9fa;
+            position: relative;
+            overflow-y: auto; /* Internal scrolling */
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* PC / Tablet Frame simulation */
+        @media (min-width: 600px) {
+            body { align-items: center; }
+            #app-container {
+                max-width: 450px;
+                max-height: 90vh;
+                border-radius: 20px;
+                box-shadow: 0 0 50px rgba(0,0,0,0.5);
+                border: 8px solid #333;
+            }
+            #app-container::-webkit-scrollbar { display: none; }
+        }
+
+        /* --- VIEWS --- */
+        .view {
+            display: none;
+            padding: 20px;
+            /* CORRECCIÓN AQUÍ: Mucho espacio abajo para que el menú no tape nada */
+            padding-bottom: 120px; 
+            animation: fadeIn 0.4s ease-in-out;
+            width: 100%;
+        }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- SPLASH SCREEN --- */
+        #view-splash {
+            background-color: var(--primary);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 0; width: 100%;
+            z-index: 9999;
+            padding-bottom: 0; /* Splash doesn't need padding */
+        }
+        .splash-title {
+            font-size: 2.8rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.1;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+            margin-bottom: 40px;
+        }
+        
+        .btn-start {
+            background: transparent;
+            border: 3px solid white;
+            color: white;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: 800;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .btn-start:active {
+            transform: scale(0.95);
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* --- FORMS --- */
+        #view-register {
+            background-color: white;
+            z-index: 500;
+            height: 100%;
+            padding-top: 40px;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; color: var(--dark); }
+        .form-input {
+            width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        .form-input:focus { border-color: var(--primary); outline: none; }
+
+        /* --- UI COMPONENTS --- */
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky; top: 0; z-index: 100;
+        }
+        h1 { margin: 0; font-size: 1.3rem; font-weight: 700; }
+        h2 { color: var(--dark); border-bottom: 3px solid var(--primary); padding-bottom: 5px; margin-top: 0; display: inline-block;}
+
+        .stat-card {
+            background: white; padding: 15px; border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 15px; text-align: center;
+        }
+        .stat-number { font-size: 2.2rem; font-weight: 800; color: var(--primary); }
+        .stat-label { color: #888; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; }
+
+        .btn {
+            display: block; width: 100%; padding: 15px; border: none; border-radius: 10px;
+            font-size: 1rem; font-weight: bold; cursor: pointer; margin-bottom: 10px;
+            transition: transform 0.1s, background 0.3s;
+            text-align: center;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background-color: var(--primary); color: white; box-shadow: 0 4px 0 var(--primary-dark); }
+        .btn-secondary { background-color: var(--dark); color: white; }
+        .btn-accent { background-color: var(--accent); color: white; }
+        .btn-outline { background-color: transparent; border: 2px solid var(--dark); color: var(--dark); }
+
+        #timerDisplay { font-size: 3.5rem; font-family: monospace; text-align: center; margin: 20px 0; color: var(--dark); font-weight: bold; }
+
+        /* --- FIXED NAVIGATION --- */
+        nav {
+            position: fixed;
+            bottom: 0; 
+            left: 0;
+            width: 100%;
+            background: white;
+            display: flex; 
+            justify-content: space-around; 
+            padding: 12px 0;
+            padding-bottom: max(12px, env(safe-area-inset-bottom)); /* Adjust for iPhone home bar */
+            box-shadow: 0 -2px 15px rgba(0,0,0,0.1); 
+            z-index: 1000;
+        }
+        @media (min-width: 600px) {
+            nav {
+                position: absolute;
+                width: 100%;
+                border-radius: 0 0 12px 12px;
+            }
+        }
+
+        nav button { background: none; border: none; color: #aaa; font-size: 0.7rem; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        nav button.active { color: var(--primary); transform: translateY(-2px); font-weight: bold; }
+        nav button span { font-size: 1.4rem; margin-bottom: 4px; }
+
+        /* Profile Styles */
+        .profile-header { background: var(--dark); color: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .profile-name { font-size: 1.5rem; font-weight: bold; }
+        .profile-detail { font-size: 0.9rem; opacity: 0.8; }
+        .profile-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .p-stat { text-align: center; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 5px; }
+        .p-val { font-weight: bold; font-size: 1.1rem; }
+        .p-lbl { font-size: 0.7rem; }
+
+    </style>
+</head>
+<body>
+
+<audio id="audioIntro" src="Audios/Intro.mp3" preload="auto"></audio>
+<audio id="audioTap" src="Audios/tap.mp3" preload="auto"></audio>
+
+<div id="app-container">
+
+    <div id="view-splash" class="view" style="display: flex;">
+        <div class="splash-title">
+            WELCOME TO<br>YOUR SPORTS<br>TRACKER
+        </div>
+        <button class="btn-start" onclick="initAppWithAudio()">START ⚽</button>
+    </div>
+
+    <div id="view-register" class="view">
+        <h2 style="text-align: center; display: block; border: none;">🚀 Create Profile</h2>
+        <p style="text-align: center; color: #666;">Setup your data to begin.</p>
+        
+        <div class="form-group">
+            <label>First Name:</label>
+            <input type="text" id="regName" class="form-input" placeholder="e.g. Lionel">
+        </div>
+        <div class="form-group">
+            <label>Last Name:</label>
+            <input type="text" id="regSurname" class="form-input" placeholder="e.g. Messi">
+        </div>
+        <div class="form-group">
+            <label>Username (Nick):</label>
+            <input type="text" id="regUser" class="form-input" placeholder="e.g. TheGoat10">
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <div class="form-group" style="flex: 1;">
+                <label>Age:</label>
+                <input type="number" id="regAge" class="form-input" placeholder="Years">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Height (cm):</label>
+                <input type="number" id="regHeight" class="form-input" placeholder="cm">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Weight (kg):</label>
+                <input type="number" id="regWeight" class="form-input" placeholder="kg">
+            </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="completeRegistration()" style="margin-top: 20px;">Let's Go! ⚽</button>
+    </div>
+
+    <header id="mainHeader" style="display: none;">
+        <h1>⚽ Football Tracker</h1>
+    </header>
+
+    <div id="view-home" class="view">
+        <h2>👋 Hello, <span id="displayUserHome">Player</span></h2>
+        <div class="badge" id="levelBadge" style="background:var(--light); padding:8px; border-radius:5px; margin-bottom:15px; font-weight:bold; color:var(--dark);">🏅 Level: Rookie</div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="stat-card">
+                <div class="stat-number" id="totalGoals">0</div>
+                <div class="stat-label">Goals</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalAssists">0</div>
+                <div class="stat-label">Assists</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalTrainings">0</div>
+                <div class="stat-label">Sessions</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalMatches">0</div>
+                <div class="stat-label">Matches</div>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Play Time</div>
+            <div class="stat-number" id="totalTime" style="font-size: 1.5rem;">0 min</div>
+        </div>
+    </div>
+
+    <div id="view-match" class="view">
+        <h2>⏱️ Match Mode</h2>
+        <div id="timerDisplay">00:00</div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button class="btn btn-primary" onclick="startTimer()">▶ Start</button>
+            <button class="btn btn-secondary" onclick="stopTimer()">⏸ Pause</button>
+        </div>
+        <button class="btn btn-outline" onclick="resetTimer()" style="padding: 10px;">🔄 Reset Timer</button>
+
+        <hr style="border: 0; border-top: 1px solid #ddd; margin: 20px 0;">
+        
+        <h3>Log Action</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <button class="btn btn-accent" onclick="addStat('goal')">⚽ GOAL</button>
+            <button class="btn btn-secondary" onclick="addStat('assist')">👟 Assist</button>
+        </div>
+        
+        <h3 style="margin-top: 20px;">End Match</h3>
+        <p style="font-size:0.9rem; color:#666;">Match Result:</p>
+        <div style="display: flex; gap: 5px;">
+            <button class="btn btn-primary" onclick="endMatch('win')" style="font-size: 0.9rem;">Won</button>
+            <button class="btn btn-secondary" onclick="endMatch('draw')" style="font-size: 0.9rem;">Draw</button>
+            <button class="btn btn-outline" onclick="endMatch('loss')" style="font-size: 0.9rem;">Lost</button>
+        </div>
+    </div>
+
+    <div id="view-training" class="view">
+        <h2>💪 Training</h2>
+        <div class="stat-card">
+            <p>Log your daily hard work.</p>
+            <button class="btn btn-primary" onclick="logTraining()">✅ Routine Complete!</button>
+        </div>
+        <div class="stat-card">
+            <h3>Weekly Streak</h3>
+            <div class="stat-number" id="trainingCountDisplay">0</div>
+            <p class="stat-label">Sessions Completed</p>
+        </div>
+    </div>
+
+    <div id="view-profile" class="view">
+        <h2>👤 My Player Card</h2>
+        
+        <div class="profile-header">
+            <div class="profile-name"><span id="pName">Name</span> <span id="pSurname">Surname</span></div>
+            <div class="profile-detail">@<span id="pUser">username</span></div>
+            
+            <div class="profile-grid">
+                <div class="p-stat">
+                    <div class="p-val"><span id="pAge">0</span></div>
+                    <div class="p-lbl">Years</div>
+                </div>
+                <div class="p-stat">
+                    <div class="p-val"><span id="pHeight">0</span></div>
+                    <div class="p-lbl">cm</div>
+                </div>
+                <div class="p-stat">
+                    <div class="p-val"><span id="pWeight">0</span></div>
+                    <div class="p-lbl">kg</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card" style="text-align: left;">
+            <h3>🏆 Trophy Room</h3>
+            <ul id="achievementsList" style="padding-left: 20px; color: #555;"></ul>
+        </div>
+
+        <button class="btn btn-outline" onclick="resetData()" style="color: red; border-color: red; margin-top: 20px; font-size: 0.8rem;">⚠️ Delete Data & Reset</button>
+    </div>
+
+    <nav id="mainNav" style="display: none;">
+        <button class="nav-btn active" onclick="switchView('home', this)"><span>🏠</span>Home</button>
+        <button class="nav-btn" onclick="switchView('match', this)"><span>⚽</span>Match</button>
+        <button class="nav-btn" onclick="switchView('training', this)"><span>💪</span>Train</button>
+        <button class="nav-btn" onclick="switchView('profile', this)"><span>👤</span>Profile</button>
+    </nav>
+
+</div>
+
+<script>
+    /* --- AUDIO CONFIGURATION --- */
+    
+    function playTapSound() {
+        const audio = document.getElementById('audioTap');
+        audio.currentTime = 0; 
+        audio.play().catch(e => {
+            console.log("Audio not playing (check file path)");
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        if ((e.target.tagName === 'BUTTON' || e.target.closest('button')) && !e.target.classList.contains('btn-start')) {
+            playTapSound();
+        }
+    });
+
+    function initAppWithAudio() {
+        const audioIntro = document.getElementById('audioIntro');
+        const audioTap = document.getElementById('audioTap');
+        
+        // Mobile Browser Hack: "Warm up" audio
+        audioTap.volume = 0; 
+        audioTap.play().then(() => {
+            audioTap.pause();
+            audioTap.volume = 1; 
+        }).catch(e => console.log("Audio warmup failed"));
+
+        audioIntro.play().catch(e => {
+            console.log("Intro Error: Ensure 'Audios' folder exists.");
+        });
+
+        checkRegistrationAndStart();
+    }
+
+    /* --- APP LOGIC --- */
+
+    let userData = {
+        registered: false,
+        profile: { name: '', surname: '', user: '', age: '', height: '', weight: '' },
+        stats: { goals: 0, assists: 0, trainings: 0, matches: 0, wins: 0, totalMinutes: 0 }
+    };
+
+    let timerInterval, seconds = 0, isRunning = false;
+    let currentMatchStats = { goals: 0, assists: 0 };
+
+    window.onload = function() {
+        const saved = localStorage.getItem('footballTrackerDB_EN');
+        if (saved) {
+            userData = JSON.parse(saved);
+        }
+    };
+
+    function checkRegistrationAndStart() {
+        const startBtn = document.querySelector('.btn-start');
+        startBtn.innerText = "LOADING...";
+        
+        setTimeout(() => {
+            if (userData.registered) {
+                startApp();
+            } else {
+                goToRegister();
+            }
+        }, 800); 
+    }
+
+    function goToRegister() {
+        document.getElementById('view-splash').style.display = 'none';
+        document.getElementById('view-register').style.display = 'block';
+    }
+
+    function completeRegistration() {
+        const name = document.getElementById('regName').value;
+        const surname = document.getElementById('regSurname').value;
+        const user = document.getElementById('regUser').value;
+        const age = document.getElementById('regAge').value;
+        const height = document.getElementById('regHeight').value;
+        const weight = document.getElementById('regWeight').value;
+
+        if(!name || !user) {
+            alert("Please enter at least Name and Username.");
+            return;
+        }
+
+        userData.profile = { name, surname, user, age, height, weight };
+        userData.registered = true;
+        saveData();
+        startApp();
+    }
+
+    function startApp() {
+        document.getElementById('view-splash').style.display = 'none';
+        document.getElementById('view-register').style.display = 'none';
+        document.getElementById('mainHeader').style.display = 'block';
+        document.getElementById('mainNav').style.display = 'flex';
+        updateUI();
+        switchView('home');
+    }
+
+    function saveData() {
+        localStorage.setItem('footballTrackerDB_EN', JSON.stringify(userData));
+        updateUI();
+    }
+
+    function updateUI() {
+        const s = userData.stats;
+        const p = userData.profile;
+        document.getElementById('displayUserHome').innerText = p.user || p.name;
+        document.getElementById('totalGoals').innerText = s.goals;
+        document.getElementById('totalAssists').innerText = s.assists;
+        document.getElementById('totalTrainings').innerText = s.trainings;
+        document.getElementById('totalMatches').innerText = s.matches;
+        document.getElementById('totalTime').innerText = s.totalMinutes + " min";
+        document.getElementById('trainingCountDisplay').innerText = s.trainings;
+
+        document.getElementById('pName').innerText = p.name;
+        document.getElementById('pSurname').innerText = p.surname;
+        document.getElementById('pUser').innerText = p.user;
+        document.getElementById('pAge').innerText = p.age;
+        document.getElementById('pHeight').innerText = p.height;
+        document.getElementById('pWeight').innerText = p.weight;
+
+        let level = "Rookie 🌱";
+        if (s.matches > 5 || s.trainings > 10) level = "Rising Star ⭐";
+        if (s.matches > 20 || s.trainings > 30) level = "Captain 🦁";
+        document.getElementById('levelBadge').innerText = "🏅 Level: " + level;
+
+        const list = document.getElementById('achievementsList');
+        list.innerHTML = "";
+        if (s.goals > 0) list.innerHTML += "<li>⚽ First Goal Scored</li>";
+        if (s.wins > 0) list.innerHTML += "<li>🏆 First Victory</li>";
+        if (s.trainings >= 5) list.innerHTML += "<li>💪 Training Beast (5+)</li>";
+        if (list.innerHTML === "") list.innerHTML = "<li>Play & Train to unlock trophies!</li>";
+    }
+
+    function switchView(viewId, btn) {
+        document.querySelectorAll('.view').forEach(el => {
+            if(el.id !== 'view-splash' && el.id !== 'view-register') el.classList.remove('active');
+        });
+        document.getElementById('view-' + viewId).classList.add('active');
+        if(btn) {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+    }
+
+    function startTimer() {
+        if (!isRunning) {
+            isRunning = true;
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const secs = (seconds % 60).toString().padStart(2, '0');
+                document.getElementById('timerDisplay').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+    }
+
+    function stopTimer() {
+        isRunning = false;
+        clearInterval(timerInterval);
+    }
+
+    function resetTimer() {
+        stopTimer();
+        seconds = 0;
+        document.getElementById('timerDisplay').innerText = "00:00";
+        currentMatchStats = { goals: 0, assists: 0 };
+    }
+
+    function addStat(type) {
+        if (type === 'goal') {
+            currentMatchStats.goals++;
+            alert("GOAL! ⚽");
+        } else {
+            currentMatchStats.assists++;
+            alert("Nice Assist! 👟");
+        }
+    }
+
+    function endMatch(result) {
+        stopTimer();
+        let matchMinutes = Math.floor(seconds / 60);
+        if (matchMinutes === 0 && seconds > 10) matchMinutes = 1;
+        
+        userData.stats.matches++;
+        userData.stats.goals += currentMatchStats.goals;
+        userData.stats.assists += currentMatchStats.assists;
+        userData.stats.totalMinutes += matchMinutes;
+        if(result === 'win') userData.stats.wins++;
+
+        alert(`Match Ended.\nYou played ${matchMinutes} min.\nGoals this match: ${currentMatchStats.goals}`);
+        
+        resetTimer();
+        saveData();
+        switchView('home', document.querySelector('.nav-btn'));
+    }
+
+    function logTraining() {
+        userData.stats.trainings++;
+        alert("Training Logged! Keep pushing.");
+        saveData();
+    }
+
+    function resetData() {
+        if(confirm("Are you sure? This will delete your profile and all stats permanently.")) {
+            localStorage.removeItem('footballTrackerDB_EN');
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>
